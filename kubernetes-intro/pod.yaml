@@ -1,0 +1,47 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: l02-hw
+  namespace: homework
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.31.10
+    ports:
+    - containerPort: 8000
+    volumeMounts:
+    - name: vl-homework
+      mountPath: /homework
+    env:
+    - name: NGINX_PORT
+      value: "8000"
+    - name: HOMEWORK_ROOT
+      value: "/homework"
+    command:
+    - sh
+    - -c
+    - |
+      mkdir -p /etc/nginx/templates
+      cat > /etc/nginx/templates/default.conf.template <<'EOF'
+      server {
+          listen ${NGINX_PORT};
+          root ${HOMEWORK_ROOT};
+          index index.html;
+      }
+      EOF
+      exec /docker-entrypoint.sh nginx -g 'daemon off;'
+    lifecycle:
+      preStop:
+        exec:
+          command: ["sh", "-c", "rm -f /homework/index.html"]
+  volumes:
+  - name: vl-homework
+    emptyDir: {}
+  initContainers:
+  - name: init
+    image: busybox:1.38
+    volumeMounts:
+    - name: vl-homework
+      mountPath: /init
+    command: ["wget", "-O", "/init/index.html", "http://info.cern.ch"]
